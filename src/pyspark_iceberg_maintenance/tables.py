@@ -75,8 +75,15 @@ def _namespace(table: str) -> str:
     return table.rsplit(".", 1)[0]
 
 
-def prepare(spark: SparkSession, tables: Tables, fields: list[str]) -> list[str]:
-    """Create the tables on the first load; add the fields they lack. Returns those fields."""
+def prepare(
+    spark: SparkSession,
+    tables: Tables,
+    fields: list[str],
+    silver_partition: str = "days(event_ts)",
+) -> list[str]:
+    """Create the tables on the first load; add the fields they lack. Returns those fields.
+
+    Silver is created partitioned by `silver_partition`; notebook 04 starts one by month."""
     for table in (tables.bronze, tables.silver):
         spark.sql(f"CREATE DATABASE IF NOT EXISTS {_namespace(table)}")
     ordered = [f for f in TYPES if f in fields] + [f for f in fields if f not in TYPES]
@@ -88,7 +95,8 @@ def prepare(spark: SparkSession, tables: Tables, fields: list[str]) -> list[str]
         )
     if not spark.catalog.tableExists(tables.silver):
         spark.sql(
-            f"CREATE TABLE {tables.silver} ({ddl}) USING iceberg PARTITIONED BY (days(event_ts))"
+            f"CREATE TABLE {tables.silver} ({ddl}) USING iceberg "
+            f"PARTITIONED BY ({silver_partition})"
         )
     new = [f for f in ordered if f not in _columns(spark, tables.bronze)]
     if new:

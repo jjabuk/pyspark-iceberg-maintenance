@@ -3,7 +3,9 @@
 Loads a web shop's daily click event files into Apache Iceberg tables with PySpark, and keeps
 the tables healthy. Bronze keeps each file as it came; silver keeps each event once, loaded by
 `MERGE INTO`. Late events make every daily load write small files into several partitions of
-silver, and compaction, snapshot expiry and orphan cleanup put the table back in shape.
+silver, and compaction, snapshot expiry and orphan cleanup put the table back in shape. Two
+more notebooks look at how the table is laid out: which files a query opens, and how its
+schema and partitioning change without rewriting the files.
 
 The PySpark code runs on [Sail](https://github.com/lakehq/sail), a Spark Connect server
 written in Rust, with no JVM: the client is plain PySpark (`pyspark-client`). The tables live
@@ -35,6 +37,15 @@ make nb            # the notebooks: every step, each claim an assert
    partitions and a snapshot per load. It reads the first day back with time travel, then
    compacts (17 files), expires snapshots (43 old files deleted, time travel to the first day
    fails) and looks for orphan files.
+3. **`03_file_pruning_and_sort_order.py`** counts the files each query opens, from
+   `EXPLAIN ANALYZE`. A filter on the event date opens one partition of silver (3 of 46
+   files); in bronze, partitioned by arrival day, late events make the same filter open the
+   files of three arrival days. One user's events open nearly every file, until the table
+   has a sort order by `user_id` and is rewritten with it: then a fraction of them.
+4. **`04_schema_and_partition_evolution.py`** changes silver without rewriting a file: adds,
+   renames and drops columns (the files keep their field IDs, DuckDB reads every state like
+   Sail), refuses a delivery with an unknown field, and switches a table from month to day
+   partitions; one query then prunes both specs, until a rewrite moves the old files.
 
 Each notebook writes to a namespace of its own, made fresh on every run, so it never touches
 the stack's `bronze.events` and `silver.events`.
@@ -60,6 +71,9 @@ the stack's `bronze.events` and `silver.events`.
   catalog is created with `stsUnavailable` and every client signs with its own S3 key. Sail
   takes a Polaris token only from a file; the `polaris-token` service writes a fresh one
   every 5 minutes.
+- **A sort order applies to new writes.** Re-sorting old files is a compaction with
+  `strategy => 'sort'` on Spark; Sail 0.8's `rewrite_data_files` supports only binpack, so
+  notebook 03 rewrites the table onto itself with `INSERT OVERWRITE`, which writes sorted.
 - **What Sail 0.8 does not do:** `spark.version` fails (the server looks for a `pyspark` it
   does not have) and `SHOW CREATE TABLE` is not supported; the metadata tables (`.files`,
   `.snapshots`, `.history`) answer the same questions. The client code is plain PySpark and
@@ -89,7 +103,8 @@ catalog.
 infra/                 Garage, Polaris (catalog setup) and the Sail image
 src/pyspark_iceberg_maintenance/
                        tables (bronze, silver, MERGE), maintenance (the procedures),
-                       spark (the session), reader (DuckDB), scratch (namespaces), CLI
+                       layout (files a query opens, field IDs), spark (the session),
+                       reader (DuckDB), scratch (namespaces), CLI
 notebooks/             marimo notebooks, plain .py files
 tests/                 unit tests; tests/integration needs the running stack and the files
 ```

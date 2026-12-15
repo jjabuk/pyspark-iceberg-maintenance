@@ -1,5 +1,6 @@
 import datetime as dt
 
+from pyspark_iceberg_maintenance.layout import opened_in_plan
 from pyspark_iceberg_maintenance.maintenance import _procedure_table
 from pyspark_iceberg_maintenance.tables import TYPES, Tables, days, event_file
 
@@ -28,3 +29,9 @@ def test_the_ids_and_times_have_their_types():
     assert TYPES["event_id"] == "STRING"
     assert TYPES["server_ts"] == TYPES["event_ts"] == "TIMESTAMP"
     assert TYPES["utm_campaign"] == "STRING"
+
+
+def test_files_opened_sums_every_scan_of_the_plan():
+    plan = "DataSourceExec: metrics=[files_opened=3, bytes=10]\n  DataSourceExec: files_opened=2"
+    assert opened_in_plan(plan) == 5
+    assert opened_in_plan("ProjectionExec: no scan") == 0

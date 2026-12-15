@@ -1,6 +1,6 @@
 [project]
 name = "pyspark-iceberg-maintenance"
-version = "0.1.0"
+version = "0.2.0"
 description = "PySpark on Sail: daily clickstream files into Iceberg bronze and silver through Apache Polaris, and the table maintenance late events make necessary"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
