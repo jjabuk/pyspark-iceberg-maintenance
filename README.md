@@ -15,6 +15,12 @@ through the same catalog. The event files come from
 have: duplicates, late events, client clocks that run fast, and a field that appears on
 2026-02-01.
 
+Read the notebooks without running anything, run and exported to HTML by `make export`:
+[daily files to a clean silver table](https://jjabuk.github.io/pyspark-iceberg-maintenance/01_files_to_silver.html),
+[late events and table maintenance](https://jjabuk.github.io/pyspark-iceberg-maintenance/02_late_events_and_maintenance.html),
+[which files a query never opens](https://jjabuk.github.io/pyspark-iceberg-maintenance/03_file_pruning_and_sort_order.html),
+[schema and partition evolution](https://jjabuk.github.io/pyspark-iceberg-maintenance/04_schema_and_partition_evolution.html).
+
 ```bash
 make up            # Garage, Polaris and Sail in Docker; the bucket and the catalog created
 make data          # 2026-01-25..2026-02-07 as daily JSONL files, into data/
@@ -106,6 +112,7 @@ src/pyspark_iceberg_maintenance/
                        layout (files a query opens, field IDs), spark (the session),
                        reader (DuckDB), scratch (namespaces), CLI
 notebooks/             marimo notebooks, plain .py files
+docs/                  the notebooks run and exported to HTML (make export), served by GitHub Pages
 tests/                 unit tests; tests/integration needs the running stack and the files
 ```
 
